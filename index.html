@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificación de certificados · Escuela de Sociopsicodrama de las Américas</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--verde:#339933;--naranja:#E07A35;--violeta:#993366;--tinta:#1f1f1f;--gris:#5f6368;--fondo:#f6f7f4}
+  *{box-sizing:border-box} body{margin:0;background:var(--fondo);color:var(--tinta);font-family:Georgia,'Times New Roman',serif}
+  header{background:#fff;border-bottom:4px solid var(--verde);padding:22px 16px;text-align:center}
+  header img{width:92px;height:92px;border-radius:50%}
+  header h1{font-size:20px;margin:10px 0 2px;letter-spacing:.02em} header p{margin:0;color:var(--gris);font-style:italic}
+  main{max-width:720px;margin:0 auto;padding:22px 16px 40px}
+  .card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,.08);padding:20px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 4px} .muted{color:var(--gris);font-size:14px}
+  .ok{color:var(--verde);font-weight:bold} .anulado{color:#b00020;font-weight:bold}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif} th,td{text-align:left;padding:9px 6px;border-bottom:1px solid #e6e6e6;vertical-align:top}
+  th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--gris)}
+  form{display:flex;gap:8px;flex-wrap:wrap} input{flex:1;min-width:180px;font:inherit;padding:10px;border:1px solid #cfd4cf;border-radius:8px;text-transform:uppercase}
+  button{font:inherit;padding:10px 18px;border:0;border-radius:8px;background:var(--verde);color:#fff;cursor:pointer}
+  .sello{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-family:system-ui,sans-serif}
+  .sello.ok{background:#e6f4e6} .sello.anulado{background:#fde8ea}
+  footer{text-align:center;color:var(--gris);font-size:13px;padding:0 16px 30px;font-family:system-ui,sans-serif}
+  @media (max-width:560px){ .ocultable{display:none} }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo-esa.jpg" alt="Logo de la Escuela">
+  <h1>Escuela de Sociopsicodrama de las Américas</h1>
+  <p>VernetO Psicodrama® · Verificación de certificados y títulos</p>
+</header>
+<main>
+  <div class="card" id="resultado"><div class="muted">Consultando el registro…</div></div>
+  <div class="card">
+    <h2>Verificar otro documento</h2>
+    <p class="muted">Escriba el código de verificación que figura junto al QR (por ejemplo, ABCD-EF23).</p>
+    <form id="f"><input id="clave" placeholder="Código de verificación" autocomplete="off" maxlength="9"><button>Verificar</button></form>
+  </div>
+</main>
+<footer>Esta página consulta el Libro de registro de la Escuela. Ante cualquier duda escriba a info@verneto.com.ar.</footer>
+<script>
+  var API = 'https://script.google.com/macros/s/AKfycbzvHEz1rMXgvPCfzjzjSmCnWF8LTG5LTA6p0VVPl4_aLWekkKVrkSKTIBDKhXSx-kTrZg/exec';
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function mostrar(html) { $('resultado').innerHTML = html; }
+  function consultar(clave) {
+    clave = String(clave || '').trim().toUpperCase();
+    if (!clave) { mostrar('<h2>Ingrese un código de verificación</h2><div class="muted">Escanee el QR del certificado o escriba el código en el recuadro de abajo.</div>'); return; }
+    mostrar('<div class="muted">Consultando el registro…</div>');
+    fetch(API + '?a=verificar&clave=' + encodeURIComponent(clave)).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) { mostrar('<h2 class="anulado">No se encontró el documento</h2><div class="muted">' + esc(d.error) + ' Verifique el código o comuníquese con la Escuela.</div>'); return; }
+      var filas = d.documentos.map(function (x) {
+        var reg = x.registro + (x.folio ? '<div class="muted">Folio ' + esc(x.folio) + ' · Libro ' + esc(x.libro) + '</div>' : '');
+        return '<tr><td><b>' + esc(x.tipo) + '</b><div class="muted">' + esc(x.horas) + '</div></td><td>' + reg + '</td><td class="ocultable">' + esc(x.fecha) + '</td>' +
+          '<td><span class="sello ' + (x.estado === 'Válido' ? 'ok' : 'anulado') + '">' + esc(x.estado) + '</span></td></tr>';
+      }).join('');
+      mostrar('<div class="muted">Documentos registrados a nombre de</div><h2 style="font-size:22px;margin:4px 0">' + esc(d.nombre) + '</h2>' +
+        (d.documento ? '<div class="muted">Documento de identidad: ' + esc(d.documento) + '</div>' : '') +
+        '<table style="margin-top:14px"><thead><tr><th>Documento</th><th>Registro</th><th class="ocultable">Emitido</th><th>Estado</th></tr></thead><tbody>' + filas + '</tbody></table>' +
+        '<p class="muted" style="margin-bottom:0">Los documentos con estado <span class="ok">Válido</span> fueron emitidos por la Escuela y constan en su Libro de registro.</p>');
+    }).catch(function () { mostrar('<h2>No se pudo consultar el registro</h2><div class="muted">Revise su conexión e inténtelo de nuevo.</div>'); });
+  }
+  $('f').onsubmit = function (e) { e.preventDefault(); var c = $('clave').value; history.replaceState(null, '', '?c=' + encodeURIComponent(c.trim().toUpperCase())); consultar(c); };
+  consultar(new URLSearchParams(location.search).get('c'));
+</script>
+</body>
+</html>
